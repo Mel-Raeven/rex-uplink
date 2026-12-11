@@ -7,6 +7,9 @@
 **A GPU-rendered native Linux client for the Rex terminal multiplexer.**<br>
 Sessions, tabs and splits that live on the Rex server, behind a CRT-styled interface.
 
+[![CI](https://github.com/Mel-Raeven/rex-uplink/actions/workflows/ci.yml/badge.svg)](https://github.com/Mel-Raeven/rex-uplink/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/Mel-Raeven/rex-uplink?include_prereleases&sort=semver)](https://github.com/Mel-Raeven/rex-uplink/releases/latest)
+
 ![uplink with a session open: a git log, a colour test and htop in three panes](docs/screenshots/hero.png)
 
 </div>
@@ -69,18 +72,35 @@ Close uplink and your shells keep running. Open it again and they are all still 
 
 You need:
 
-- Linux (developed on Wayland) and a GPU with Vulkan or OpenGL
-- A recent stable Rust toolchain (the crate uses edition 2024)
+- Linux on x86_64 (developed on Wayland) and a GPU with Vulkan or OpenGL
 - Rex, with the `rex` command on your `PATH`
 
+### Download a release
+
+Get the latest `uplink-<version>-x86_64-linux.tar.gz` from the
+[releases page](https://github.com/Mel-Raeven/rex-uplink/releases/latest), then run:
+
 ```sh
-git clone <this repo> uplink
+tar xzf uplink-*-x86_64-linux.tar.gz
+cd uplink-*-x86_64-linux
+./install.sh
+```
+
+Each archive has a `.sha256` file next to it. Check the download with
+`sha256sum -c uplink-*.tar.gz.sha256`.
+
+### Build from source
+
+This needs Rust 1.90 or newer.
+
+```sh
+git clone https://github.com/Mel-Raeven/rex-uplink.git uplink
 cd uplink
 ./install.sh
 ```
 
-`install.sh` builds a release binary and installs it, along with icons and a desktop entry,
-for your user only:
+From a source checkout, `install.sh` builds the binary first. Either way, it installs the
+binary, icons and a desktop entry for your user only:
 
 | What          | Where                                             |
 | ------------- | ------------------------------------------------- |
@@ -182,6 +202,27 @@ cargo run --release              # run from source
 cargo test                       # unit tests, including a WGSL shader validation check
 cargo run --bin uplink-dump      # headless protocol check (see below)
 ```
+
+### CI and releases
+
+Every push to `master` and every pull request runs `cargo fmt --check`, `cargo clippy` with
+warnings treated as errors, the tests, and a build on the minimum Rust version
+(`rust-version` in `Cargo.toml`). To check locally before pushing:
+
+```sh
+cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
+```
+
+To publish a release, set `version` in `Cargo.toml`, commit, and push a matching tag:
+
+```sh
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+The release workflow tests and builds the app, packages it as
+`uplink-v0.2.0-x86_64-linux.tar.gz` with a checksum, and publishes a GitHub release with
+generated notes. A tag with a suffix, such as `v0.2.0-rc.1`, becomes a pre-release.
 
 `uplink-dump` connects to Rex without opening a window. It lists your sessions, prints a
 session's layout, mirrors the focused pane and prints its screen. Use it to debug the

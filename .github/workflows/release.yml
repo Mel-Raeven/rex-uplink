@@ -1,0 +1,71 @@
+name: Release
+
+# Push a version tag to publish a release, for example:
+#   git tag v0.2.0 && git push origin v0.2.0
+# The tag must match `version` in Cargo.toml. Tags with a suffix (v0.2.0-rc.1) become pre-releases.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release:
+    name: Build and publish
+    # Built on the oldest supported Ubuntu so the binary runs on older glibc versions too.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches Cargo.toml
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          version="$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)"
+          if [ "$tag" != "$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match Cargo.toml version $version"
+            exit 1
+          fi
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Test
+        run: cargo test --all-targets --locked
+
+      - name: Build
+        run: cargo build --release --locked
+
+      - name: Package
+        id: package
+        run: |
+          name="uplink-${GITHUB_REF_NAME}-x86_64-linux"
+          dir="dist/$name"
+          mkdir -p "$dir/assets/icons"
+          install -m755 target/release/uplink target/release/uplink-dump "$dir/"
+          strip "$dir/uplink" "$dir/uplink-dump"
+          install -m755 install.sh "$dir/"
+          cp README.md "$dir/"
+          cp assets/uplink.svg "$dir/assets/"
+          cp assets/icons/*.png "$dir/assets/icons/"
+          cp assets/fonts/*LICENSE* assets/fonts/*OFL* "$dir/" 2>/dev/null || true
+          tar -C dist -czf "dist/$name.tar.gz" "$name"
+          (cd dist && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
+          echo "archive=dist/$name.tar.gz" >> "$GITHUB_OUTPUT"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=""
+          case "$GITHUB_REF_NAME" in *-*) flags="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" \
+            --title "uplink $GITHUB_REF_NAME" \
+            --generate-notes \
+            $flags \
+            "${{ steps.package.outputs.archive }}" \
+            "${{ steps.package.outputs.archive }}.sha256"
