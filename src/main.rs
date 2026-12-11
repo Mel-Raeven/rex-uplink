@@ -18,8 +18,11 @@ use alacritty_terminal::{
     selection::{Selection, SelectionType},
     term::TermMode,
 };
-use arboard::{GetExtLinux, LinuxClipboardKind, SetExtLinux};
 use anyhow::Result;
+use arboard::{GetExtLinux, LinuxClipboardKind, SetExtLinux};
+use serde_json::{Value, json};
+use tokio::runtime::Runtime;
+use tokio_tungstenite::tungstenite::Bytes;
 use uplink::{
     bindings::{Action, Bindings},
     config::{self, Config},
@@ -36,9 +39,6 @@ use uplink::{
     term::{RemoteTerminal, Size},
     ui::{CursorStyle, Painter},
 };
-use serde_json::{Value, json};
-use tokio::runtime::Runtime;
-use tokio_tungstenite::tungstenite::Bytes;
 use winit::{
     application::ApplicationHandler,
     dpi::{PhysicalPosition, PhysicalSize},
@@ -56,14 +56,40 @@ const RX_N: usize = 16;
 const SHELL: &str = "com.superlogical.terminal.shell";
 
 enum UserEvent {
-    Connected { ctl: Arc<Control>, sessions: Vec<SessionEntry>, current: Option<String>, tickets: HashMap<String, String> },
-    SessionNew { session: SessionRef, view: Option<SessionView>, select: bool },
-    View { session: String, view: SessionView },
-    PaneReady { block: String, term: Box<RemoteTerminal>, title: String },
-    Title { block: String, title: String },
-    PaneFailed { block: String },
-    Output { block: String, bytes: Bytes },
-    StreamClosed { block: String },
+    Connected {
+        ctl: Arc<Control>,
+        sessions: Vec<SessionEntry>,
+        current: Option<String>,
+        tickets: HashMap<String, String>,
+    },
+    SessionNew {
+        session: SessionRef,
+        view: Option<SessionView>,
+        select: bool,
+    },
+    View {
+        session: String,
+        view: SessionView,
+    },
+    PaneReady {
+        block: String,
+        term: Box<RemoteTerminal>,
+        title: String,
+    },
+    Title {
+        block: String,
+        title: String,
+    },
+    PaneFailed {
+        block: String,
+    },
+    Output {
+        block: String,
+        bytes: Bytes,
+    },
+    StreamClosed {
+        block: String,
+    },
     Server(ServerEvent),
     Status(String),
     /// `client.undo_close` brought something back in this session.
@@ -334,7 +360,13 @@ async fn connect(proxy: EventLoopProxy<UserEvent>, session_arg: Option<String>) 
 }
 
 /// Mirror one terminal block and stream its output to the main thread.
-async fn attach_block(ctl: Arc<Control>, sid: String, block: String, ticket: Option<String>, proxy: EventLoopProxy<UserEvent>) {
+async fn attach_block(
+    ctl: Arc<Control>,
+    sid: String,
+    block: String,
+    ticket: Option<String>,
+    proxy: EventLoopProxy<UserEvent>,
+) {
     if let Err(e) = ctl.own_blocks(&sid, std::slice::from_ref(&block)).await {
         tracing::debug!("could not take ownership of {block}: {e:#}");
     }
@@ -376,7 +408,12 @@ async fn fetch_view(ctl: Arc<Control>, sid: String, proxy: EventLoopProxy<UserEv
 }
 
 /// Attach to a session we just learned about and report it.
-async fn adopt_session(ctl: Arc<Control>, session: SessionRef, select: bool, proxy: EventLoopProxy<UserEvent>) -> Result<()> {
+async fn adopt_session(
+    ctl: Arc<Control>,
+    session: SessionRef,
+    select: bool,
+    proxy: EventLoopProxy<UserEvent>,
+) -> Result<()> {
     let view = ctl.attach(&session.session_id).await.ok();
     let _ = proxy.send_event(UserEvent::SessionNew { session, view, select });
     Ok(())
@@ -467,12 +504,8 @@ impl App {
         }
         if let Some(w) = &self.window {
             let session = self.mux.current_view().map(|v| v.label.clone()).unwrap_or_default();
-            let title = self
-                .mux
-                .focused_block()
-                .and_then(|b| self.mux.title(b))
-                .map(str::to_string)
-                .unwrap_or_default();
+            let title =
+                self.mux.focused_block().and_then(|b| self.mux.title(b)).map(str::to_string).unwrap_or_default();
             w.set_title(&match (session.is_empty(), title.is_empty()) {
                 (true, _) => "uplink".to_string(),
                 (false, true) => format!("{session} — uplink"),
@@ -530,7 +563,9 @@ impl App {
         if gone {
             fx.play_k(Target::Panes, Kind::GLITCH, 0, 340, 0.7);
         }
-        if new.is_empty() && !gone && after.focused != before.focused
+        if new.is_empty()
+            && !gone
+            && after.focused != before.focused
             && let Some(b) = after.focused
         {
             fx.play(Target::Pane(b), Kind::FLASH, 0, 300);
@@ -607,7 +642,10 @@ impl App {
             t.term.selection = None;
             t.term.scroll_display(Scroll::Bottom);
         }
-        self.fire("block.event", json!({"session_id": sid, "block_id": block, "event": {"type": "paste", "payload": {"text": text}}}));
+        self.fire(
+            "block.event",
+            json!({"session_id": sid, "block_id": block, "event": {"type": "paste", "payload": {"text": text}}}),
+        );
         self.redraw();
     }
 
@@ -702,7 +740,10 @@ impl App {
         if let Some(b) = button {
             payload["button"] = json!(b);
         }
-        self.fire("block.event", json!({"session_id": sid, "block_id": block, "event": {"type": "mouse", "payload": payload}}));
+        self.fire(
+            "block.event",
+            json!({"session_id": sid, "block_id": block, "event": {"type": "mouse", "payload": payload}}),
+        );
     }
 
     fn mouse_button(&mut self, button: MouseButton, pressed: bool) {
@@ -774,7 +815,9 @@ impl App {
     fn start_selection(&mut self, block: &str, col: usize, row: usize, side: Side) {
         let now = Instant::now();
         let count = match &self.last_click {
-            Some((t, b, c, r, n)) if b == block && *c == col && *r == row && now - *t < Duration::from_millis(400) => n % 3 + 1,
+            Some((t, b, c, r, n)) if b == block && *c == col && *r == row && now - *t < Duration::from_millis(400) => {
+                n % 3 + 1
+            }
             _ => 1,
         };
         self.last_click = Some((now, block.to_string(), col, row, count));
@@ -905,7 +948,9 @@ impl App {
 
     /// Split the focused pane, starting the new shell in its working directory.
     fn split(&mut self, direction: &'static str) {
-        let (Some(ctl), Some(sid), Some(block)) = (self.ctl.clone(), self.current(), self.mux.focused_block().map(str::to_string)) else {
+        let (Some(ctl), Some(sid), Some(block)) =
+            (self.ctl.clone(), self.current(), self.mux.focused_block().map(str::to_string))
+        else {
             return;
         };
         self.spawn(async move {
@@ -928,8 +973,11 @@ impl App {
                 Some(b) => ctl.cwd(&sid, b).await.unwrap_or_default(),
                 None => String::new(),
             };
-            ctl.call("session.new_window", json!({"session_id": sid, "layout": {"block": {"flavor": SHELL, "options": {"cwd": cwd}}}}))
-                .await?;
+            ctl.call(
+                "session.new_window",
+                json!({"session_id": sid, "layout": {"block": {"flavor": SHELL, "options": {"cwd": cwd}}}}),
+            )
+            .await?;
             Ok(())
         });
     }
@@ -1152,7 +1200,9 @@ impl App {
                     fire_session(self, "session.zoom_block", json!({"block_id": b, "zoom": !zoomed}));
                 }
             }
-            Action::Focus(dir) => fire_session(self, "session.focus_direction", json!({"direction": dir, "wrap": false})),
+            Action::Focus(dir) => {
+                fire_session(self, "session.focus_direction", json!({"direction": dir, "wrap": false}))
+            }
             Action::NextTab => fire_session(self, "session.focus_next_window", json!({"wrap": true})),
             Action::PreviousTab => fire_session(self, "session.focus_previous_window", json!({"wrap": true})),
             Action::Tab(n) => {
@@ -1242,7 +1292,8 @@ impl App {
                 }
             }
             "session_destroyed" => {
-                let Some(id) = ev.payload["session_id"].as_str().or(ev.session_id.as_deref()).map(str::to_string) else {
+                let Some(id) = ev.payload["session_id"].as_str().or(ev.session_id.as_deref()).map(str::to_string)
+                else {
                     return;
                 };
                 let pos = self.mux.sessions.iter().position(|s| s.id == id);
@@ -1269,7 +1320,9 @@ impl App {
                 let Some((block, name, payload)) = ev.block_event() else { return };
                 match name {
                     "title_changed" => {
-                        self.mux.titles.insert(block.to_string(), payload["title"].as_str().unwrap_or_default().to_string());
+                        self.mux
+                            .titles
+                            .insert(block.to_string(), payload["title"].as_str().unwrap_or_default().to_string());
                         self.sync_focus();
                         self.redraw();
                     }
@@ -1279,15 +1332,23 @@ impl App {
                         } else if payload["bytes"].as_u64().unwrap_or(0) > 0
                             && let (Some(ctl), Some(sid)) = (self.ctl.clone(), ev.session_id.clone())
                         {
-                            let (block, id, p) = (block.to_string(), payload["id"].as_u64().unwrap_or(0), self.proxy.clone());
+                            let (block, id, p) =
+                                (block.to_string(), payload["id"].as_u64().unwrap_or(0), self.proxy.clone());
                             self.spawn(async move {
                                 let mut text = String::new();
                                 loop {
                                     let part = ctl
-                                        .block_method(&sid, &block, "clipboard_read", json!({"id": id, "offset": text.len(), "max_bytes": 983040}))
+                                        .block_method(
+                                            &sid,
+                                            &block,
+                                            "clipboard_read",
+                                            json!({"id": id, "offset": text.len(), "max_bytes": 983040}),
+                                        )
                                         .await?;
                                     text.push_str(part["data"].as_str().unwrap_or_default());
-                                    if part["eof"].as_bool().unwrap_or(true) || part["data"].as_str().is_none_or(str::is_empty) {
+                                    if part["eof"].as_bool().unwrap_or(true)
+                                        || part["data"].as_str().is_none_or(str::is_empty)
+                                    {
                                         break;
                                     }
                                 }
@@ -1300,7 +1361,9 @@ impl App {
                         let looking = self.focused && self.mux.focused_block() == Some(block);
                         if !looking {
                             let title = payload["title"].as_str().filter(|t| !t.is_empty()).map(str::to_string);
-                            let title = title.or_else(|| self.mux.title(block).map(str::to_string)).unwrap_or_else(|| "uplink".into());
+                            let title = title
+                                .or_else(|| self.mux.title(block).map(str::to_string))
+                                .unwrap_or_else(|| "uplink".into());
                             self.notify(title, payload["body"].as_str().unwrap_or_default().to_string());
                         }
                     }
@@ -1368,22 +1431,20 @@ impl App {
                 }
             }
             Some(Hit::Window(w)) => self.fire("session.focus_window", json!({"session_id": sid, "window_id": w})),
-            Some(Hit::Pane(b)) => {
-                if self.mux.focused_block() != Some(b.as_str()) {
-                    // Show the new focus at once; the server's view change confirms it.
-                    if let Some(view) = self.mux.session_mut(&sid).and_then(|s| s.view.as_mut()) {
-                        let active = view.active_window_id.clone();
-                        if let Some(w) = view.windows.iter_mut().find(|w| w.window_id == active) {
-                            w.focused_block_id = Some(b.clone());
-                        }
+            Some(Hit::Pane(b)) if self.mux.focused_block() != Some(b.as_str()) => {
+                // Show the new focus at once; the server's view change confirms it.
+                if let Some(view) = self.mux.session_mut(&sid).and_then(|s| s.view.as_mut()) {
+                    let active = view.active_window_id.clone();
+                    if let Some(w) = view.windows.iter_mut().find(|w| w.window_id == active) {
+                        w.focused_block_id = Some(b.clone());
                     }
-                    self.fire("session.focus_block", json!({"session_id": sid, "block_id": b}));
-                    self.sync_focus();
-                    self.wake_cursor();
-                    self.redraw();
                 }
+                self.fire("session.focus_block", json!({"session_id": sid, "block_id": b}));
+                self.sync_focus();
+                self.wake_cursor();
+                self.redraw();
             }
-            None => {}
+            Some(Hit::Pane(_)) | None => {}
         }
     }
 
@@ -1394,7 +1455,10 @@ impl App {
             && let Some((col, row, _)) = self.cell_at(&block, self.mouse.0, self.mouse.1)
         {
             let payload = json!({"delta_y": -lines, "delta_mode": "line", "x": col, "y": row, "mods": keys::mods_string(self.mods)});
-            self.fire("block.event", json!({"session_id": sid, "block_id": block, "event": {"type": "wheel", "payload": payload}}));
+            self.fire(
+                "block.event",
+                json!({"session_id": sid, "block_id": block, "event": {"type": "wheel", "payload": payload}}),
+            );
             return;
         }
         let Some(term) = self.mux.panes.get_mut(&block).and_then(|p| p.term.as_mut()) else { return };
@@ -1521,20 +1585,30 @@ impl App {
                 }
                 if self.blink_on || !self.focused {
                     let before: String = r.text[start..r.cursor.max(start)].iter().collect();
-                    let cx = if r.all { fx0 + Painter::cells(&shown) as f32 * cw } else { fx0 + Painter::cells(&before) as f32 * cw };
+                    let cx = if r.all {
+                        fx0 + Painter::cells(&shown) as f32 * cw
+                    } else {
+                        fx0 + Painter::cells(&before) as f32 * cw
+                    };
                     p.rect(Rect::new(cx.min(right - px), y, (2.0 * px).round(), ch), th.accent, 1.0);
                 }
             } else if closing {
                 p.rect(row, th.accent2, 1.0);
                 p.text(inner_x, y, &format!("{num} close {label}?"), th.bg, font::BOLD, inner_w - 9.0 * cw);
                 p.text(right - 8.0 * cw, y, "⏎ y/esc", th.bg, font::BOLD, 8.0 * cw);
-                self.hits.push((Rect::new(right - 8.0 * cw, row.y, 8.0 * cw + pad * 0.5, row.h), Hit::CloseSession(s.id.clone())));
+                self.hits.push((
+                    Rect::new(right - 8.0 * cw, row.y, 8.0 * cw + pad * 0.5, row.h),
+                    Hit::CloseSession(s.id.clone()),
+                ));
             } else if current {
                 p.rect(row, th.accent, 1.0);
                 p.text(inner_x, y, &format!("{num} {label}"), th.bg, font::BOLD, inner_w - 5.0 * cw);
                 p.text(right - 3.0 * cw - count.len() as f32 * cw, y, &count, th.bg, 0, 3.0 * cw);
                 p.text(right - cw, y, "×", th.bg, font::BOLD, cw);
-                self.hits.push((Rect::new(right - 1.5 * cw, row.y, 1.5 * cw + pad * 0.5, row.h), Hit::CloseSession(s.id.clone())));
+                self.hits.push((
+                    Rect::new(right - 1.5 * cw, row.y, 1.5 * cw + pad * 0.5, row.h),
+                    Hit::CloseSession(s.id.clone()),
+                ));
             } else {
                 p.text(inner_x, y, &num, th.faint, 0, cw);
                 p.text(inner_x + 2.0 * cw, y, label, th.muted, 0, inner_w - 7.0 * cw);
@@ -1560,7 +1634,14 @@ impl App {
                 if max < cw * 4.0 {
                     break;
                 }
-                let x_end = p.text(x + cw, ty, &text, if active { th.fg } else { th.muted }, if active { font::BOLD } else { 0 }, max);
+                let x_end = p.text(
+                    x + cw,
+                    ty,
+                    &text,
+                    if active { th.fg } else { th.muted },
+                    if active { font::BOLD } else { 0 },
+                    max,
+                );
                 let r = Rect::new(x, 0.0, x_end - x + cw, tab_h);
                 if active {
                     p.rect(Rect::new(r.x, tab_h - 2.0 * px, r.w, 2.0 * px), th.accent, 1.0);
@@ -1623,9 +1704,23 @@ impl App {
 
         // -- panes
         if self.mux.current.is_none() || placed.is_empty() {
-            let text = format!("◢ REX // {}", if self.mux.current.is_none() { self.status.as_str() } else { "empty session // ^⇧T new tab  ^⇧X close session" });
+            let text = format!(
+                "◢ REX // {}",
+                if self.mux.current.is_none() {
+                    self.status.as_str()
+                } else {
+                    "empty session // ^⇧T new tab  ^⇧X close session"
+                }
+            );
             let tw = Painter::cells(&text) as f32 * cw;
-            p.text(area.x + ((area.w - tw) / 2.0).round(), area.y + ((area.h - ch) / 2.0).round(), &text, th.accent, 0, area.w);
+            p.text(
+                area.x + ((area.w - tw) / 2.0).round(),
+                area.y + ((area.h - ch) / 2.0).round(),
+                &text,
+                th.accent,
+                0,
+                area.w,
+            );
         }
         for pane in &placed {
             let f = pane.frame;
@@ -1690,7 +1785,8 @@ impl App {
         }
 
         // Cursor trail: start one when the cursor moves within the same tab.
-        let tab_key = format!("{:?}/{:?}", self.mux.current, self.mux.active_window().and_then(|w| w.window_id.clone()));
+        let tab_key =
+            format!("{:?}/{:?}", self.mux.current, self.mux.active_window().and_then(|w| w.window_id.clone()));
         if self.config.cursor_trail
             && let (Some(c), Some((key, last))) = (ime_area, &self.last_cursor)
             && *key == tab_key
@@ -1744,7 +1840,10 @@ impl App {
         if ime_area != self.ime_area {
             self.ime_area = ime_area;
             if let Some(c) = ime_area {
-                window.set_ime_cursor_area(PhysicalPosition::new(c.x as f64, c.y as f64), PhysicalSize::new(c.w as f64, c.h as f64));
+                window.set_ime_cursor_area(
+                    PhysicalPosition::new(c.x as f64, c.y as f64),
+                    PhysicalSize::new(c.w as f64, c.h as f64),
+                );
             }
         }
 
@@ -1903,7 +2002,9 @@ impl ApplicationHandler<UserEvent> for App {
             }
             UserEvent::Snapshot => {
                 if let Some(gpu) = self.gpu.as_mut() {
-                    let dir = std::env::var_os("XDG_RUNTIME_DIR").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
+                    let dir = std::env::var_os("XDG_RUNTIME_DIR")
+                        .map(std::path::PathBuf::from)
+                        .unwrap_or_else(std::env::temp_dir);
                     gpu.snapshot = Some(dir.join("uplink-snapshot.png"));
                 }
                 self.draw();
@@ -2047,7 +2148,8 @@ impl ApplicationHandler<UserEvent> for App {
             }
             self.redraw();
         }
-        let blinking = self.config.cursor_blink && self.focused && (self.mux.focused_block().is_some() || self.renaming.is_some());
+        let blinking =
+            self.config.cursor_blink && self.focused && (self.mux.focused_block().is_some() || self.renaming.is_some());
         if blinking && now >= self.next_blink {
             self.blink_on = !self.blink_on;
             self.next_blink = now + BLINK;

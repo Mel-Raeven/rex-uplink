@@ -9,7 +9,10 @@ use unicode_width::UnicodeWidthChar;
 
 use crate::{
     fx::{self, Decode, Decoded},
-    gfx::{Gpu, Inst, KIND_COLOR, KIND_MASK, font::{self, Fonts}},
+    gfx::{
+        Gpu, Inst, KIND_COLOR, KIND_MASK,
+        font::{self, Fonts},
+    },
     mux::Rect,
     palette::{self, Palette, Theme},
     term::RemoteTerminal,
@@ -217,7 +220,9 @@ impl Painter<'_> {
             match (cursor_style, cursor.shape) {
                 (CursorStyle::Solid, CursorShape::Block) => {}
                 (CursorStyle::Solid, CursorShape::Beam) => self.rect(Rect::new(x, y, t * 1.5, ch), th.cursor, 1.0),
-                (CursorStyle::Solid, CursorShape::Underline) => self.rect(Rect::new(x, y + ch - t, w, t), th.cursor, 1.0),
+                (CursorStyle::Solid, CursorShape::Underline) => {
+                    self.rect(Rect::new(x, y + ch - t, w, t), th.cursor, 1.0)
+                }
                 _ => self.frame(r, t, th.cursor, 0.8),
             }
         }

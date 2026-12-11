@@ -94,9 +94,8 @@ impl Gpu {
             .await
             .context("no GPU adapter")?;
         tracing::info!("GPU: {:?}", adapter.get_info().name);
-        let (device, queue) = adapter
-            .request_device(&wgpu::DeviceDescriptor { label: Some("uplink"), ..Default::default() })
-            .await?;
+        let (device, queue) =
+            adapter.request_device(&wgpu::DeviceDescriptor { label: Some("uplink"), ..Default::default() }).await?;
 
         let caps = surface.get_capabilities(&adapter);
         // Prefer a non-sRGB format: we blend in sRGB space on purpose (see shader.wgsl).
@@ -125,7 +124,13 @@ impl Gpu {
         } else {
             wgpu::PresentMode::AutoVsync
         };
-        tracing::info!("{:?} backend, {:?}, present mode {:?} (formats {:?})", adapter.get_info().backend, format, config.present_mode, caps.formats);
+        tracing::info!(
+            "{:?} backend, {:?}, present mode {:?} (formats {:?})",
+            adapter.get_info().backend,
+            format,
+            config.present_mode,
+            caps.formats
+        );
         config.desired_maximum_frame_latency = 1;
         surface.configure(&device, &config);
         let post = Post::new(&device, format, config.width, config.height);
@@ -218,10 +223,7 @@ impl Gpu {
                     ],
                 })],
             },
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleStrip,
-                ..Default::default()
-            },
+            primitive: wgpu::PrimitiveState { topology: wgpu::PrimitiveTopology::TriangleStrip, ..Default::default() },
             depth_stencil: None,
             multisample: wgpu::MultisampleState::default(),
             fragment: Some(wgpu::FragmentState {
@@ -357,7 +359,11 @@ impl Gpu {
             None => {
                 offscreen = self.device.create_texture(&wgpu::TextureDescriptor {
                     label: Some("snapshot target"),
-                    size: wgpu::Extent3d { width: self.config.width, height: self.config.height, depth_or_array_layers: 1 },
+                    size: wgpu::Extent3d {
+                        width: self.config.width,
+                        height: self.config.height,
+                        depth_or_array_layers: 1,
+                    },
                     mip_level_count: 1,
                     sample_count: 1,
                     dimension: wgpu::TextureDimension::D2,
@@ -454,7 +460,7 @@ impl Gpu {
         let bgra = matches!(self.config.format, wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb);
         let mut rgba = Vec::with_capacity((w * h * 4) as usize);
         for row in data.chunks(bpr as usize).take(h as usize) {
-            for px in row[..(w * 4) as usize].chunks_exact(4) {
+            for px in row[..(w * 4) as usize].as_chunks::<4>().0 {
                 if bgra {
                     rgba.extend_from_slice(&[px[2], px[1], px[0], 255]);
                 } else {

@@ -57,20 +57,12 @@ async fn main() -> Result<()> {
         }
     }
 
-    let win = view
-        .windows
-        .iter()
-        .find(|w| w.window_id == view.active_window_id)
-        .or(view.windows.first());
+    let win = view.windows.iter().find(|w| w.window_id == view.active_window_id).or(view.windows.first());
     let Some(block) = win.and_then(|w| w.focused_block_id.clone()) else {
         println!("no focused block");
         return Ok(());
     };
-    let ticket = boot
-        .data_tickets
-        .iter()
-        .find(|t| t.block_id == block)
-        .map(|t| t.ticket.clone());
+    let ticket = boot.data_tickets.iter().find(|t| t.block_id == block).map(|t| t.ticket.clone());
 
     let (mut term, mut rx) = RemoteTerminal::attach(&ctl, &sid, &block, ticket).await?;
     println!("mirroring {block} at {}x{}", term.size.cols, term.size.rows);

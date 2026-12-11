@@ -123,7 +123,10 @@ impl Fx {
                     decodes.push(Decode { rect, a: t, tick: (elapsed.as_millis() / 40) as u32, seed: a.seed });
                 }
                 Kind::Shader(k) if regions.len() < MAX_REGIONS => {
-                    regions.push(Region { rect: [rect.x, rect.y, rect.w, rect.h], p: [k, t, (a.seed & 0xffff) as f32, a.intensity] });
+                    regions.push(Region {
+                        rect: [rect.x, rect.y, rect.w, rect.h],
+                        p: [k, t, (a.seed & 0xffff) as f32, a.intensity],
+                    });
                 }
                 Kind::Shader(_) => {}
             }
@@ -133,8 +136,8 @@ impl Fx {
 }
 
 pub const NOISE: &[char] = &[
-    '▓', '▒', '░', '█', '▚', '▞', '▖', '▘', '▗', '▝', '/', '\\', '+', '=', '#', '%', '0', '1', '<', '>', '_', '|', '×', '◢',
-    '◣',
+    '▓', '▒', '░', '█', '▚', '▞', '▖', '▘', '▗', '▝', '/', '\\', '+', '=', '#', '%', '0', '1', '<', '>', '_', '|', '×',
+    '◢', '◣',
 ];
 
 pub fn hash(a: u32, b: u32, c: u32) -> u32 {

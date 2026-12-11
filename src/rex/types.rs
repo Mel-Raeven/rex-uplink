@@ -197,10 +197,6 @@ impl ServerEvent {
         if self.event != "block_event" {
             return None;
         }
-        Some((
-            self.payload["block_id"].as_str()?,
-            self.payload["name"].as_str()?,
-            &self.payload["payload"],
-        ))
+        Some((self.payload["block_id"].as_str()?, self.payload["name"].as_str()?, &self.payload["payload"]))
     }
 }

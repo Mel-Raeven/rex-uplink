@@ -102,12 +102,7 @@ impl Mux {
     pub fn place(&self, area: Rect, gap: f32) -> Vec<PlacedPane> {
         let Some(win) = self.active_window() else { return Vec::new() };
         let label_of = |layer: &crate::rex::LayerView, id: &str| {
-            layer
-                .blocks
-                .iter()
-                .find(|b| b.block_id.as_deref() == Some(id))
-                .map(|b| b.label.clone())
-                .unwrap_or_default()
+            layer.blocks.iter().find(|b| b.block_id.as_deref() == Some(id)).map(|b| b.label.clone()).unwrap_or_default()
         };
         let mut out = Vec::new();
         for layer in &win.layers {
@@ -141,8 +136,7 @@ impl Mux {
                 let t = if r[1] > 0.001 { h } else { 0.0 };
                 let rr = if r[0] + r[2] < 0.999 { h } else { 0.0 };
                 let b = if r[1] + r[3] < 0.999 { h } else { 0.0 };
-                let frame = Rect::new(x0.round(), y0.round(), (x1 - x0).round(), (y1 - y0).round())
-                    .inset(l, t, rr, b);
+                let frame = Rect::new(x0.round(), y0.round(), (x1 - x0).round(), (y1 - y0).round()).inset(l, t, rr, b);
                 out.push(PlacedPane { label: label_of(layer, &block_id), block_id, frame, floating });
             }
         }

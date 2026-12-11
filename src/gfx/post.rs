@@ -56,7 +56,13 @@ impl Crt {
     /// because it softens text.
     pub fn new(strength: f32, curvature: f32) -> Crt {
         let k = strength.clamp(0.0, 2.0);
-        Crt { scanlines: 0.10 * k, glow: 0.45 * k, curvature: curvature.clamp(0.0, 0.3), aberration: 0.35 * k, vignette: 0.28 * k }
+        Crt {
+            scanlines: 0.10 * k,
+            glow: 0.45 * k,
+            curvature: curvature.clamp(0.0, 0.3),
+            aberration: 0.35 * k,
+            vignette: 0.28 * k,
+        }
     }
 }
 
@@ -143,7 +149,11 @@ impl Post {
                     module: &shader,
                     entry_point: Some(entry),
                     compilation_options: Default::default(),
-                    targets: &[Some(wgpu::ColorTargetState { format, blend: None, write_mask: wgpu::ColorWrites::ALL })],
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format,
+                        blend: None,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
                 }),
                 multiview_mask: None,
                 cache: None,
@@ -151,8 +161,20 @@ impl Post {
         };
         let glow_pipeline = pipeline("fs_glow");
         let post_pipeline = pipeline("fs_post");
-        let (scene_view, glow_view, glow_group, bind_group) = Self::targets(device, &bgl, &uniforms, &sampler, format, w, h);
-        Post { glow_pipeline, post_pipeline, bgl, sampler, uniforms, format, scene_view, glow_view, glow_group, bind_group }
+        let (scene_view, glow_view, glow_group, bind_group) =
+            Self::targets(device, &bgl, &uniforms, &sampler, format, w, h);
+        Post {
+            glow_pipeline,
+            post_pipeline,
+            bgl,
+            sampler,
+            uniforms,
+            format,
+            scene_view,
+            glow_view,
+            glow_group,
+            bind_group,
+        }
     }
 
     fn targets(
@@ -217,7 +239,10 @@ impl Post {
                     view,
                     depth_slice: None,
                     resolve_target: None,
-                    ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Store,
+                    },
                 })],
                 depth_stencil_attachment: None,
                 timestamp_writes: None,
@@ -237,7 +262,8 @@ mod tests {
     #[test]
     fn shaders_validate() {
         for (name, src) in [("post.wgsl", include_str!("post.wgsl")), ("shader.wgsl", include_str!("shader.wgsl"))] {
-            let module = naga::front::wgsl::parse_str(src).unwrap_or_else(|e| panic!("{name}: {}", e.emit_to_string(src)));
+            let module =
+                naga::front::wgsl::parse_str(src).unwrap_or_else(|e| panic!("{name}: {}", e.emit_to_string(src)));
             naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::empty())
                 .validate(&module)
                 .unwrap_or_else(|e| panic!("{name}: {e:?}"));

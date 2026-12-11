@@ -42,9 +42,7 @@ fn reject_reason(code: u8) -> &'static str {
 /// Open a terminal stream with a ticket from `data.connect` or `session.bootstrap`.
 /// Returns once the server has accepted; output then flows on the receiver.
 pub async fn open_terminal(socket_path: &Path, ticket: &str) -> Result<mpsc::UnboundedReceiver<TermData>> {
-    let raw = URL_SAFE_NO_PAD
-        .decode(ticket.trim_end_matches('='))
-        .context("decoding data ticket")?;
+    let raw = URL_SAFE_NO_PAD.decode(ticket.trim_end_matches('=')).context("decoding data ticket")?;
     let ws = socket::websocket(socket_path, "/api/data", TERMINAL_SUBPROTOCOL).await?;
     let (mut sink, mut stream) = ws.split();
 

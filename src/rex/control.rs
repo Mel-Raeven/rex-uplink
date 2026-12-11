@@ -150,10 +150,7 @@ impl Control {
             }
         });
 
-        Ok((
-            Arc::new(Control { out: out_tx, pending, next: AtomicU64::new(1), client_id, socket: path.into() }),
-            ev_rx,
-        ))
+        Ok((Arc::new(Control { out: out_tx, pending, next: AtomicU64::new(1), client_id, socket: path.into() }), ev_rx))
     }
 
     /// Queue a call right now and return a future for its result. Calls queued from one
@@ -187,11 +184,8 @@ impl Control {
 
     /// Call a method a block provides, such as a terminal's `format`.
     pub async fn block_method(&self, session: &str, block: &str, method: &str, args: Value) -> Result<Value> {
-        self.call(
-            "block.method",
-            json!({"session_id": session, "block_id": block, "method": method, "args": args}),
-        )
-        .await
+        self.call("block.method", json!({"session_id": session, "block_id": block, "method": method, "args": args}))
+            .await
     }
 
     // ---- typed helpers -------------------------------------------------------------------
@@ -287,7 +281,15 @@ impl Control {
         Ok(serde_json::from_value(v)?)
     }
 
-    pub async fn resize_terminal(&self, session: &str, block: &str, cols: u16, rows: u16, cell_w: u32, cell_h: u32) -> Result<()> {
+    pub async fn resize_terminal(
+        &self,
+        session: &str,
+        block: &str,
+        cols: u16,
+        rows: u16,
+        cell_w: u32,
+        cell_h: u32,
+    ) -> Result<()> {
         self.block_method(
             session,
             block,
@@ -300,8 +302,7 @@ impl Control {
 
     /// Send a key through the server, so Lua bindings and the terminal's key encoding apply.
     pub async fn key(&self, session: &str, block: &str, key: &KeyEvent) -> Result<()> {
-        self.call("client.key", json!({"session_id": session, "block_id": block, "key": key}))
-            .await?;
+        self.call("client.key", json!({"session_id": session, "block_id": block, "key": key})).await?;
         Ok(())
     }
 
@@ -329,16 +330,17 @@ impl Control {
 
     /// Become the block's owner, so our size wins over other clients'.
     pub async fn own_blocks(&self, session: &str, blocks: &[String]) -> Result<()> {
-        self.call(
-            "session.own_block",
-            json!({"session_id": session, "block_ids": blocks, "mode": "take"}),
-        )
-        .await?;
+        self.call("session.own_block", json!({"session_id": session, "block_ids": blocks, "mode": "take"})).await?;
         Ok(())
     }
 
     /// Tell the terminal the window gained or lost focus (programs may ask for these reports).
-    pub fn focus(&self, session: &str, block: &str, focused: bool) -> impl Future<Output = Result<Value>> + Send + 'static {
+    pub fn focus(
+        &self,
+        session: &str,
+        block: &str,
+        focused: bool,
+    ) -> impl Future<Output = Result<Value>> + Send + 'static {
         self.send(
             "block.event",
             json!({"session_id": session, "block_id": block,

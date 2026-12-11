@@ -13,11 +13,7 @@ use anyhow::{Context, Result, bail};
 use tokio::net::UnixStream;
 use tokio_tungstenite::{
     WebSocketStream, client_async_with_config,
-    tungstenite::{
-        client::IntoClientRequest,
-        http::HeaderValue,
-        protocol::WebSocketConfig,
-    },
+    tungstenite::{client::IntoClientRequest, http::HeaderValue, protocol::WebSocketConfig},
 };
 
 pub type Ws = WebSocketStream<UnixStream>;
@@ -27,9 +23,7 @@ pub fn default_socket() -> PathBuf {
     if let Some(p) = std::env::var_os("UPLINK_SOCKET").or_else(|| std::env::var_os("REXSPACE_SOCKET")) {
         return p.into();
     }
-    let runtime = std::env::var_os("XDG_RUNTIME_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("/tmp"));
+    let runtime = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp"));
     runtime.join("rex").join("server.sock")
 }
 
@@ -63,18 +57,12 @@ async fn connect_unix(path: &Path) -> Result<UnixStream> {
 pub async fn websocket(path: &Path, route: &str, subprotocol: &str) -> Result<Ws> {
     let stream = connect_unix(path).await?;
     let mut req = format!("ws://rex{route}").into_client_request()?;
-    req.headers_mut()
-        .insert("Sec-WebSocket-Protocol", HeaderValue::from_str(subprotocol)?);
-    let cfg = WebSocketConfig::default()
-        .max_message_size(None)
-        .max_frame_size(None);
+    req.headers_mut().insert("Sec-WebSocket-Protocol", HeaderValue::from_str(subprotocol)?);
+    let cfg = WebSocketConfig::default().max_message_size(None).max_frame_size(None);
     let (ws, resp) = client_async_with_config(req, stream, Some(cfg))
         .await
         .with_context(|| format!("WebSocket upgrade on {route}"))?;
-    let got = resp
-        .headers()
-        .get("Sec-WebSocket-Protocol")
-        .and_then(|v| v.to_str().ok());
+    let got = resp.headers().get("Sec-WebSocket-Protocol").and_then(|v| v.to_str().ok());
     if got != Some(subprotocol) {
         bail!("server answered {route} with subprotocol {got:?}, wanted {subprotocol}");
     }

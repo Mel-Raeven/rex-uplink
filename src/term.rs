@@ -52,13 +52,7 @@ pub struct RemoteTerminal {
 impl RemoteTerminal {
     fn new(session_id: String, block_id: String, size: Size) -> Self {
         let config = Config { scrolling_history: 10_000, ..Config::default() };
-        RemoteTerminal {
-            session_id,
-            block_id,
-            term: Term::new(config, &size, Quiet),
-            parser: Processor::new(),
-            size,
-        }
+        RemoteTerminal { session_id, block_id, term: Term::new(config, &size, Quiet), parser: Processor::new(), size }
     }
 
     pub fn feed(&mut self, bytes: &[u8]) {

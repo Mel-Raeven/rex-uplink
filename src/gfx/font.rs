@@ -6,8 +6,7 @@
 use std::collections::HashMap;
 
 use cosmic_text::{
-    Attrs, Buffer, CacheKey, Family, FontSystem, Metrics, Shaping, Style, SwashCache, SwashContent,
-    Weight, fontdb,
+    Attrs, Buffer, CacheKey, Family, FontSystem, Metrics, Shaping, Style, SwashCache, SwashContent, Weight, fontdb,
 };
 
 pub const FAMILY: &str = "JetBrains Mono";
@@ -90,10 +89,8 @@ impl Fonts {
         buf.set_size(None, None);
         buf.set_text("M", &Attrs::new().family(Family::Name(&self.family)), Shaping::Advanced, None);
         buf.shape_until_scroll(&mut self.sys, false);
-        let Some((font_id, advance)) = buf
-            .layout_runs()
-            .next()
-            .and_then(|r| r.glyphs.first().map(|g| (g.font_id, g.w)))
+        let Some((font_id, advance)) =
+            buf.layout_runs().next().and_then(|r| r.glyphs.first().map(|g| (g.font_id, g.w)))
         else {
             return;
         };
@@ -145,7 +142,7 @@ impl Fonts {
             SwashContent::Color => (img.data, true),
             // Subpixel masks: use the green channel as plain coverage.
             SwashContent::SubpixelMask => {
-                (img.data.chunks_exact(4).flat_map(|p| [255, 255, 255, p[1]]).collect(), false)
+                (img.data.as_chunks::<4>().0.iter().flat_map(|p| [255, 255, 255, p[1]]).collect(), false)
             }
         };
         Some(Raster { left: img.placement.left, top: img.placement.top, width: w, height: h, color, rgba })
