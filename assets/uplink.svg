@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- uplink: a Signal-style terminal tile. Lime corner mark, prompt and cursor on near-black. -->
+  <defs>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1d1e20"/>
+      <stop offset="1" stop-color="#0a0a0b"/>
+    </linearGradient>
+    <pattern id="scan" width="4" height="4" patternUnits="userSpaceOnUse">
+      <rect width="4" height="1.3" fill="#000" opacity="0.35"/>
+    </pattern>
+  </defs>
+  <rect x="8" y="8" width="112" height="112" rx="14" fill="url(#glass)"/>
+  <rect x="8" y="8" width="112" height="112" rx="14" fill="url(#scan)"/>
+  <rect x="8.75" y="8.75" width="110.5" height="110.5" rx="13.25" fill="none" stroke="#34363a" stroke-width="1.5"/>
+  <!-- corner mark ◢ -->
+  <path d="M120 70 V106 Q120 120 106 120 H70 Z" fill="#c6ff1a"/>
+  <!-- prompt chevron and cursor -->
+  <path d="M30 40 L48 54 L30 68" fill="none" stroke="#c6ff1a" stroke-width="8" stroke-linecap="square" stroke-linejoin="miter"/>
+  <rect x="56" y="62" width="22" height="7" fill="#f1f1ec"/>
+  <!-- signal tick -->
+  <rect x="30" y="86" width="6" height="6" fill="#ff2d6f"/>
+</svg>
